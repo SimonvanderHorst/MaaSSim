@@ -5,6 +5,7 @@
 ################################################################################
 
 
+from dotmap import DotMap
 from .driver import driverEvent
 from .traveller import travellerEvent
 import simpy
@@ -156,6 +157,7 @@ class PlatformAgent(object):
             self.sim.pax[i].found_veh.succeed()
             self.sim.pax[i].my_schedule_triggered.succeed()
             self.sim.pax[i].veh = self.sim.vehicles.loc[offer['veh_id']]  # assigne the vehicle to passenger
+            self.sim.walking.apply_plan(self.sim.pax[i], DotMap(offer.get('walking_plan', {})))
         veh.update(event=driverEvent.ACCEPTS_REQUEST)
         # simpax.update(event=travellerEvent.ACCEPTS_OFFER)
 

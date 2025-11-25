@@ -13,8 +13,16 @@
 
 MaaSSim is an agent-based simulator, reproducing the dynamics of two-sided mobility platforms (like Uber and Lyft) in the context of urban transport networks. It models the behaviour and interactions of two kind of agents: (i) travellers, requesting to travel from their origin to destination at a given time, and (ii) drivers supplying their travel needs by offering them rides. The interactions between the two agent types are mediated by the platform, matching demand and supply. Both supply and demand are microscopic. For supply this pertains to the explicit representation of single vehicles and their movements in time and space (using a detailed road network graph), while for demand this pertains to exact trip request time and destinations defined at the graph node level. Agents are decision makers, specifically, travellers may reject the incoming offer or decide to use another mode than those offered by the mobility platform altogether. Similarly, driver may opt-out of the system (stop providing service) or reject/accept incoming requests. Moreover, they may strategically re-position while being idle. 
 
-All of above behaviours are modelled through user-defined **decision modules**, by default deterministic, optionally probabilistic, representing agents' taste variations (heterogeneity), their previous experiences (learning) and available information (system control). 
+All of above behaviours are modelled through user-defined **decision modules**, by default deterministic, optionally probabilistic, representing agents' taste variations (heterogeneity), their previous experiences (learning) and available information (system control).
 Each simulation run results in two sets of outputs, one being the sequence of recorded space-time locations and statuses for simulated vehicles and the other for travellers. Further synthesised into agent-level and system-wide KPIs for in-depth analyses.
+
+### Walking module
+The walking-aware pickup and dropoff planning logic lives in `MaaSSim/walking.py`. Open the file directly to view the full implementation without diff markers or leading `+` signs. It contains helpers to choose feasible pickup/dropoff nodes, compute walking distances/times, and log walking KPIs during simulation runs.
+
+**Using the walking module**
+- The default maximum walking distance is 200 meters; override it by setting `params.walking.max_distance` in your configuration before starting a simulation.
+- The simulator initializes the walking manager automatically, and KPIs are logged at the end of each run alongside other platform metrics.
+- Passenger schedules are updated with the chosen pickup and dropoff PUDO nodes, so downstream analysis can rely on the adjusted stop locations.
 
 > Research paper with details [R. Kucharski, O. Cats: Simulating two-sided mobility platforms with MaaSSim,PLOS One, 2022](https://doi.org/10.1371/journal.pone.0269682) (https://doi.org/10.1371/journal.pone.0269682)
 

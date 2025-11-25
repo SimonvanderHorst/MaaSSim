@@ -182,32 +182,33 @@ def f_match(**kwargs):
     while min(len(reqQ), len(vehQ)) > 0:  # loop until one of queues is empty (i.e. all requests handled)
         requests = sim.inData.requests.loc[reqQ]  # queued schedules of requests
         vehicles = sim.vehicles.loc[vehQ]  # vehicle agents
-        skimQ = sim.skims.ride[requests.origin].loc[vehicles.pos].copy().stack()  # travel times between
-        # requests and vehicles in the column vector form
+        matches = list()
 
-        skimQ = skimQ.drop(platform.tabu, errors='ignore')  # drop already rejected matches
+        for req_id, request in requests.iterrows():
+            simpaxes = request.sim_schedule.req_id.dropna().unique()
+            simpax = sim.pax[simpaxes[0]]
+            for veh_id, vehicle in vehicles.iterrows():
+                if (veh_id, req_id) in platform.tabu:
+                    continue
+                veh = sim.vehs[veh_id]
+                plan = sim.walking.build_plan(simpax, veh, request)
+                if plan is None:
+                    continue
+                matches.append((plan.meet_time, veh_id, req_id, plan))
 
-
-        if skimQ.shape[0] == 0:
+        if len(matches) == 0:
             sim.logger.warn("Nobody likes each other, "
                             "Qs {}veh; {}req; tabu {}".format(len(vehQ), len(reqQ), len(platform.tabu)))
             break  # nobody likes each other - wait until new request or new vehicle
 
-        vehPos, reqPos = skimQ.idxmin()  # find the closest ones
-
-        mintime = skimQ.min()  # and the travel time
-        vehicle = vehicles[vehicles.pos == vehPos].iloc[0]
-        veh_id = vehicle.name
+        matches.sort(key=lambda x: x[0])
+        mintime, veh_id, req_id, plan = matches[0]
+        vehicle = vehicles.loc[veh_id]
         veh = sim.vehs[veh_id]  # vehicle agent
-
-        request = requests[requests.origin == reqPos].iloc[0]
+        request = requests.loc[req_id]
 
         request, sim = pool_price_fun(sim, veh, request, sim.params.shareability)
-        #print('Vehicle id =', veh_id)
-        
-        
 
-        req_id = request.name
         simpaxes = request.sim_schedule.req_id.dropna().unique()
         simpax = sim.pax[simpaxes[0]]  # first traveller of shared ride (he is a leader and decision maker)
 
@@ -234,6 +235,7 @@ def f_match(**kwargs):
                          'request': pax_request,
                          'wait_time': mintime,
                          'travel_time': ttrav,
+                         'walking_plan': plan.to_dict(),
                          'fare': platform.platform.fare * sim.pax[i].request.dist / 1000}  # make an offer
                 platform.offers[offer_id] = offer  # bookkeeping of offers made by platform
                 sim.pax[i].offers[platform.platform.name] = offer  # offer transferred to
@@ -246,7 +248,7 @@ def f_match(**kwargs):
                 sim.logger.warning("pax {:>4}  {:40} {}".format(request.name,
                                                              'got rejected by vehicle ' + str(veh_id),
                                                              sim.print_now()))
-                platform.tabu.append((vehPos, reqPos))  # they are unmatchable
+                platform.tabu.append((veh_id, req_id))  # they are unmatchable
             else:
                 for i in simpaxes:
                     if not sim.pax[i].got_offered.triggered:

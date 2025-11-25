@@ -109,7 +109,7 @@ class PassengerAgent(object):
 
         self.requests = self.sim.inData.requests[self.sim.inData.requests.pax_id == pax_id]  # assign a requests
         self.request = self.requests.iloc[0]  # for the moment we consider only one request
-        self.schedule = self.request.sim_schedule  # schedule serving this requests
+        self.schedule = self.request.sim_schedule.copy()  # schedule serving this requests
         self.schedule_id = self.request.ride_id  # schedule serving this requests
         self.schedule_leader = self.request.position == 0  # orded in pickups - if it is 0 , you will request the ride,
 
@@ -139,6 +139,10 @@ class PassengerAgent(object):
         self.offer = dict()  # selected offer
         self.offers = dict()  # received offers (from various platforms)
         self.msg = ''  # log message
+
+        self.pickup_node = self.request.origin
+        self.dropoff_node = self.request.destination
+        self.walking_plan = None
 
         self.t_matching = None  # time for match
 
@@ -242,7 +246,8 @@ class PassengerAgent(object):
 
                 # proper trip
                 if self.schedule_leader:
-                    self.offer['pass_walk_time'] = self.sim.skims.walk[self.pax.pos][self.request.origin]
+                    walk_time = self.sim.walking.walking_time(self.pax.pos, self.pickup_node)
+                    self.offer['pass_walk_time'] = walk_time if walk_time is not None else 0
                     yield self.sim.timeout(self.sim.params.times.transaction,
                                            variability=self.sim.vars.transaction)  # time for transaction
                     self.sim.vehs[self.veh.name].update(event=driverEvent.IS_ACCEPTED_BY_TRAVELLER)
@@ -251,19 +256,20 @@ class PassengerAgent(object):
                     # TO DO WAIT UNTIL DEPARTURE TIME OF YOUR POINT IN SCHEDULE
                     yield self.sim.timeout(10, variability=self.sim.vars.walk)
                 self.arrived_at_pick_up.succeed()
-                self.update(event=travellerEvent.ARRIVES_AT_PICKUP, pos=self.request.origin)
+                self.update(event=travellerEvent.ARRIVES_AT_PICKUP, pos=self.pickup_node)
                 yield self.arrived_at_pick_up & self.sim.vehs[self.veh.name].arrives_at_pick_up[self.id]
                 self.update(event=travellerEvent.MEETS_DRIVER_AT_PICKUP)
                 yield self.sim.timeout(self.sim.params.times.pickup)  # vehicle waits until you board
                 self.pickuped.succeed()
                 self.update(event=travellerEvent.DEPARTS_FROM_PICKUP)
                 yield self.sim.vehs[self.veh.name].arrives[self.id]  # wait until vehicle arrive
-                self.update(event=travellerEvent.ARRIVES_AT_DROPOFF, pos=self.request.destination)
+                self.update(event=travellerEvent.ARRIVES_AT_DROPOFF, pos=self.dropoff_node)
                 yield self.sim.timeout(self.sim.params.times.dropoff)  # time needed to dropoff
                 self.dropoffed.succeed()
                 self.veh = None
                 self.update(event=travellerEvent.SETS_OFF_FOR_DEST)
-                pass_dest_time = self.sim.skims.walk[self.pax.pos][self.request.destination]
+                pass_dest_time = self.sim.walking.walking_time(self.pax.pos, self.request.destination)
+                pass_dest_time = pass_dest_time if pass_dest_time is not None else 0
                 yield self.sim.timeout(pass_dest_time,
                                        variability=self.sim.vars.walk)  # time needed to walk to destination
                 self.update(event=travellerEvent.ARRIVES_AT_DEST)
