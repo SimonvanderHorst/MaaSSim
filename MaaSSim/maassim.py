@@ -22,6 +22,7 @@ from MaaSSim.decisions import f_dummy_repos, f_match, dummy_False
 from MaaSSim.platform import PlatformAgent
 from MaaSSim.performance import kpi_pax, kpi_veh
 from MaaSSim.utils import initialize_df
+from MaaSSim.walking import WalkingManager
 import sys
 import logging
 
@@ -97,6 +98,7 @@ class Simulator:
 
         self.make_skims()
         self.set_variabilities()
+        self.walking = WalkingManager(self)
         self.env = simpy.Environment()  # simulation environment init
         self.t0 = self.inData.requests.treq.min()  # start at the first request time
         self.t1 = 60 * 60 * (self.params.simTime + 2)
@@ -166,6 +168,7 @@ class Simulator:
                             for plat in self.plats]).set_index('t')
 
         self.runs[run_id] = DotMap({'trips': trips, 'outcomes': outcomes, 'rides': rides, 'queues': queues})
+        self.walking.log_kpis(self.logger)
 
     def output(self, run_id=None):
         # called after the run for refined results
